@@ -57,3 +57,5 @@ php artisan clyra:web-password reviewer2@example.test
 ```powershell
 php artisan test
 ```
+
+Windows、macOS 和 Linux 的一键启动和测试命令见 [util-scripts](util-scripts/README.md)。
