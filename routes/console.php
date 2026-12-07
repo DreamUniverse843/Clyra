@@ -20,7 +20,7 @@ Artisan::command('clyra:account {email} {--name=} {--role=reviewer}', function (
     $account->forceFill([
         'name' => $this->option('name') ?: ($account->name ?: $email),
         'role' => $role,
-        'password' => Hash::make(Str::random(48)),
+        'password' => $account->password ?: Hash::make(Str::random(48)),
         'token_hash' => hash('sha256', $token),
     ])->save();
 
@@ -29,3 +29,25 @@ Artisan::command('clyra:account {email} {--name=} {--role=reviewer}', function (
 
     return 0;
 })->purpose('Create a review account or rotate its API token');
+
+Artisan::command('clyra:web-password {email}', function (): int {
+    $account = User::query()->where('email', $this->argument('email'))->first();
+    if (! $account) {
+        $this->error('Create the account with clyra:account first.');
+
+        return 1;
+    }
+
+    $password = $this->secret('Web password (at least 12 characters)');
+    $confirmation = $this->secret('Repeat web password');
+    if (! is_string($password) || strlen($password) < 12 || strlen($password) > 72 || $password !== $confirmation) {
+        $this->error('Passwords must match and be between 12 and 72 bytes.');
+
+        return 1;
+    }
+
+    $account->forceFill(['password' => Hash::make($password)])->save();
+    $this->info('Web password updated.');
+
+    return 0;
+})->purpose('Set the web login password without changing the API token');

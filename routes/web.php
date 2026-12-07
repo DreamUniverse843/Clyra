@@ -1,5 +1,32 @@
 <?php
 
+use App\Http\Controllers\ReviewWebController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', fn () => response()->json(['application' => 'Clyra']));
+Route::get('/login', [ReviewWebController::class, 'loginForm'])->name('login');
+Route::post('/login', [ReviewWebController::class, 'login'])->middleware('throttle:10,1');
+Route::post('/logout', [ReviewWebController::class, 'logout'])->middleware('auth')->name('logout');
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('/', [ReviewWebController::class, 'home'])->name('dashboard');
+
+    Route::prefix('manage')->name('manage.')->middleware('review.account:admin,session')->group(function (): void {
+        Route::get('/competitions', [ReviewWebController::class, 'competitions'])->name('competitions');
+        Route::post('/competitions', [ReviewWebController::class, 'createCompetition'])->name('competitions.store');
+        Route::get('/competitions/{competition}', [ReviewWebController::class, 'competition'])->whereNumber('competition')->name('competition');
+        Route::post('/competitions/{competition}/entries', [ReviewWebController::class, 'createEntry'])->whereNumber('competition')->name('entries.store');
+        Route::post('/competitions/{competition}/tasks', [ReviewWebController::class, 'generateTasks'])->whereNumber('competition')->name('tasks.generate');
+        Route::post('/competitions/{competition}/task-count', [ReviewWebController::class, 'setTaskCount'])->whereNumber('competition')->name('task-count');
+        Route::get('/entries/{entry}', [ReviewWebController::class, 'entry'])->whereUuid('entry')->name('entry');
+        Route::post('/entries/{entry}/code', [ReviewWebController::class, 'changeCode'])->whereUuid('entry')->name('entry.code');
+        Route::post('/entries/{entry}/materials', [ReviewWebController::class, 'uploadMaterial'])->whereUuid('entry')->name('entry.materials');
+        Route::post('/entries/{entry}/tasks/{task}/assignments', [ReviewWebController::class, 'assign'])->whereUuid('entry')->whereNumber('task')->name('assign');
+    });
+
+    Route::prefix('review')->name('review.')->middleware('review.account:reviewer,session')->group(function (): void {
+        Route::get('/', [ReviewWebController::class, 'assignments'])->name('assignments');
+        Route::get('/{assignment}', [ReviewWebController::class, 'assignment'])->whereNumber('assignment')->name('assignment');
+        Route::get('/{assignment}/material', [ReviewWebController::class, 'download'])->whereNumber('assignment')->name('material');
+        Route::post('/{assignment}/score', [ReviewWebController::class, 'score'])->whereNumber('assignment')->name('score');
+    });
+});

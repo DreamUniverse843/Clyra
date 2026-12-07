@@ -9,15 +9,18 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ReviewAccount
 {
-    public function handle(Request $request, Closure $next, string $role): Response
+    public function handle(Request $request, Closure $next, string $role, string $mode = 'token'): Response
     {
-        $token = $request->bearerToken();
-        abort_unless(is_string($token) && strlen($token) === 64, 401);
+        if ($mode === 'session') {
+            $account = $request->user();
+        } else {
+            $token = $request->bearerToken();
+            abort_unless(is_string($token) && strlen($token) === 64, 401);
+            $account = User::query()->where('token_hash', hash('sha256', $token))->first();
+        }
 
-        $account = User::query()->where('token_hash', hash('sha256', $token))->first();
         abort_unless($account, 401);
         abort_unless($account->role === $role, 403);
-
         $request->setUserResolver(fn () => $account);
 
         return $next($request);

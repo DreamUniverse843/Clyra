@@ -1,8 +1,6 @@
 # Clyra
 
-Clyra 是一个基于 Laravel 13 的盲审原型。
-
-首版提供 JSON API。
+Clyra 是一个基于 Laravel 13 的盲审原型。提供中文 Blade 网页和 JSON API。
 
 ## 本地运行
 
@@ -22,6 +20,18 @@ php artisan serve
 
 账号命令会输出一次性显示的 API 令牌。调用时使用请求头 `Authorization: Bearer <token>`。重复运行账号命令会轮换令牌。管理员管理所有比赛，评审员只能读取和提交自己的当前任务。
 
+## 网页操作
+
+创建账号后，为需要访问网页的账号设置密码。密码通过终端提示输入，原 API 令牌继续有效。
+
+```powershell
+php artisan clyra:web-password admin@example.test
+php artisan clyra:web-password reviewer1@example.test
+php artisan clyra:web-password reviewer2@example.test
+```
+
+打开 http://127.0.0.1:8000 登录。管理员进入竞赛管理，评审员进入「我的评审」。管理端支持登记作品、上传文件版本、预览和生成子任务、分配与改派、查看评分进度。评审端可下载已分配的匿名文件并提交分项评分。静态样式和评分维度编辑脚本直接由 Laravel 的 public 目录提供。
+
 ## 评审流程
 
 以下路径以 `/api` 开头。除作品文件上传外，请求体使用 JSON。
@@ -40,7 +50,7 @@ php artisan serve
 | PUT /assignments/{id}/score | 提交 `{"dimensions":{"content":48,"form":32}}`。分项齐全后计入一个子任务，重发同一评分时返回已有记录。 |
 | PATCH /entries/{id}/code | 用 `code` 更改业务编号，之前用过的编号仍占用。 |
 
-同一作品的当前子任务由不同评审员承担。改派复用子任务，历史分配及旧评分仍可查。系统在有效评分数达到应评分数时返回均值。盲审文件由管理员上传前核对，文件内容和内嵌属性的匿名化、视频解码检测、网页管理后台、历史成绩导入与导出属于后续工作。
+同一作品的当前子任务由不同评审员承担。改派复用子任务，历史分配及旧评分仍可查。系统在有效评分数达到应评分数时返回均值。盲审文件由管理员上传前核对，文件内容和内嵌属性的匿名化、视频解码检测、历史成绩导入与导出属于后续工作。
 
 ## 验证
 
