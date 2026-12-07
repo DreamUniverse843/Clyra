@@ -29,25 +29,30 @@ class WorkspaceController extends Controller
     {
         abort_unless(Delegation::has($r->user(), 'ALL'), 403);
 
+        if ($r->query('section') === 'grants') {
+            return redirect()->route('system.users');
+        }
+
         return view('clyra.system', [
             'units' => DB::table('units')->orderBy('name')->get(), 'competitions' => DB::table('competitions')->latest('id')->get(),
-            'scopes' => Delegation::scopes()->get(), 'grants' => DB::table('role_grants as g')->join('users as u', 'g.user_id', '=', 'u.id')->orderByDesc('g.id')->paginate(40, ['g.*', 'u.email'])->withQueryString(),
-            'entries' => DB::table('entries')->whereNull('participation_id')->orderBy('competition_id')->get(),
-            'tasks' => DB::table('review_tasks as t')->join('entries as e', 'e.id', '=', 't.entry_id')->whereNull('t.participation_id')
+            'scopes' => Delegation::scopes()->get(),
+            'entries' => DB::table('entries')->whereNull('participation_id')->when($r->integer('competition'), fn ($q, $id) => $q->where('competition_id', $id))->orderBy('competition_id')->get(),
+            'tasks' => DB::table('review_tasks as t')->join('entries as e', 'e.id', '=', 't.entry_id')->whereNull('t.participation_id')->when($r->integer('competition'), fn ($q, $id) => $q->where('e.competition_id', $id))
                 ->select('t.id', 't.number', 'e.current_code', 'e.competition_id')->get(),
             'activity' => DB::table('activity_log as l')->leftJoin('users as u', 'u.id', '=', 'l.actor_id')->orderByDesc('l.id')->paginate(30, ['l.*', 'u.email'], 'log_page')->withQueryString(),
             'settings' => DB::table('installation')->find(1),
         ]);
     }
 
-    public function results()
+    public function results(Request $r)
     {
         $entries = DB::table('entries as e')->join('competitions as c', 'c.id', '=', 'e.competition_id')
             ->leftJoin('review_tasks as t', 't.entry_id', '=', 'e.id')
             ->leftJoin('assignments as a', fn ($j) => $j->on('a.review_task_id', '=', 't.id')->whereNull('a.revoked_at'))
             ->leftJoin('scores as s', 's.assignment_id', '=', 'a.id')
+            ->when($r->integer('competition'), fn ($q, $id) => $q->where('e.competition_id', $id))
             ->groupBy('e.id', 'e.current_code', 'c.name', 'c.required_tasks')->orderBy('c.name')->orderBy('e.current_code')
-            ->paginate(40, ['e.id', 'e.current_code', 'c.name', 'c.required_tasks', DB::raw('count(s.id) as completed'), DB::raw('avg(s.total) as average')]);
+            ->paginate(40, ['e.id', 'e.current_code', 'c.name', 'c.required_tasks', DB::raw('count(s.id) as completed'), DB::raw('avg(s.total) as average')])->withQueryString();
 
         return view('clyra.results', compact('entries'));
     }
@@ -120,16 +125,24 @@ class WorkspaceController extends Controller
 
     public function grant(Request $r)
     {
-        $data = $r->validate(['email' => 'required|email', 'role' => ['required', Rule::in(array_keys(Delegation::LABELS))], 'participation_id' => 'nullable|integer', 'name' => 'nullable|string|max:100', 'password' => 'nullable|string|min:12|max:72']);
+        $data = $r->validate(['email' => 'required|email', 'new_user' => 'sometimes|boolean', 'role' => ['required', Rule::in(array_keys(Delegation::LABELS))], 'participation_id' => 'nullable|integer', 'name' => 'nullable|string|max:100', 'password' => 'nullable|string|min:12|max:72']);
         [$user,$password] = AccountPasswords::provision($r->user(), $data);
         if ($password !== null && empty($data['password'])) {
             $result = ['email' => $user->email, 'password' => $password];
+            if (! $r->expectsJson() && Delegation::has($r->user(), 'ALL')) {
+                $result['returnUrl'] = route('system.users.show', $user);
+            }
 
             return ($r->expectsJson() ? response()->json(['saved' => true] + $result) : response()->view('clyra.generated-password', $result))
                 ->header('Cache-Control', 'no-store, private');
         }
 
-        return $r->expectsJson() ? response()->json(['saved' => true]) : back()->with('message', '授权已保存。');
+        if ($r->expectsJson()) {
+            return response()->json(['saved' => true]);
+        }
+
+        return (Delegation::has($r->user(), 'ALL') ? redirect()->route('system.users.show', $user) : back())
+            ->with('message', '授权已保存。');
     }
 
     public function revoke(Request $r, int $grant)
@@ -149,7 +162,7 @@ class WorkspaceController extends Controller
             ->select('t.id', 't.number', 'e.current_code', 'a.id as assignment', 's.total')
             ->selectSub(DB::table('materials')->whereColumn('entry_id', 'e.id')->latest('id')->limit(1)->select('id'), 'material')->get();
         $reviewers = DB::table('role_grants as g')->join('users as u', 'u.id', '=', 'g.user_id')->where('g.participation_id', $scope)->where('g.role', 'SCORE')->whereNull('g.revoked_at')
-            ->get(['g.id', 'g.parent_id', 'u.id as user_id', 'u.name', 'u.email']);
+            ->get(['g.id', 'g.parent_id', 'u.id as user_id', 'u.name', 'u.email', 'u.disabled_at']);
 
         $submissions = DB::table('materials as m')->join('entries as e', 'e.id', '=', 'm.entry_id')->where('e.participation_id', $scope)
             ->orderByDesc('m.id')->get(['m.id', 'e.current_code', 'm.created_at']);

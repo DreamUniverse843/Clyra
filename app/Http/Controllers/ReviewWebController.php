@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Delegation;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,13 +19,17 @@ class ReviewWebController extends Controller
 
     public function loginForm(Request $request): RedirectResponse|View
     {
+        if ($request->user()?->disabled_at) {
+            return $this->logout($request);
+        }
+
         return $request->user() ? redirect()->route('dashboard') : view('clyra.login');
     }
 
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
-        if (! Auth::attempt($credentials)) {
+        if (! Auth::attempt($credentials + ['disabled_at' => null])) {
             throw ValidationException::withMessages(['email' => '邮箱或密码有误。']);
         }
 
@@ -49,9 +54,30 @@ class ReviewWebController extends Controller
 
     public function competitions(): View
     {
-        $competitions = DB::table('competitions')->orderByDesc('id')->paginate(20);
+        $competitions = DB::table('competitions')->select('competitions.*')
+            ->selectSub(DB::table('entries')->whereColumn('competition_id', 'competitions.id')->selectRaw('count(*)'), 'entry_count')
+            ->selectSub(DB::table('participations')->whereColumn('competition_id', 'competitions.id')->where('kind', 'school')->selectRaw('count(*)'), 'school_count')
+            ->selectSub(DB::table('participations')->whereColumn('competition_id', 'competitions.id')->where('kind', 'score')->selectRaw('count(*)'), 'review_unit_count')
+            ->selectSub(DB::table('entries')->join('review_tasks', 'review_tasks.entry_id', '=', 'entries.id')
+                ->join('assignments', 'assignments.review_task_id', '=', 'review_tasks.id')->join('scores', 'scores.assignment_id', '=', 'assignments.id')
+                ->whereColumn('entries.competition_id', 'competitions.id')->whereNull('assignments.revoked_at')->selectRaw('count(*)'), 'scored_count')
+            ->orderByDesc('id')->paginate(20);
 
         return view('clyra.competitions', compact('competitions'));
+    }
+
+    public function competitionForm(?int $competition = null): View
+    {
+        $record = $competition === null ? null : (DB::table('competitions')->find($competition) ?? abort(404));
+
+        return view('clyra.competition-form', ['competition' => $record]);
+    }
+
+    public function updateCompetition(Request $request, int $competition): RedirectResponse
+    {
+        $this->reviews->updateCompetition($request, $competition);
+
+        return redirect()->route('manage.competition', $competition)->with('message', '竞赛信息已保存。');
     }
 
     public function competition(int $competition): View
@@ -70,7 +96,9 @@ class ReviewWebController extends Controller
             ->orderBy('current_code')->paginate(25);
         $rubric = json_decode($record->rubric, true, flags: JSON_THROW_ON_ERROR);
 
-        return view('clyra.competition', ['competition' => $record, 'entries' => $entries, 'rubric' => $rubric]);
+        $units = Delegation::scopes()->where('p.competition_id', $competition)->get();
+
+        return view('clyra.competition', ['competition' => $record, 'entries' => $entries, 'rubric' => $rubric, 'units' => $units]);
     }
 
     public function entry(string $entry): View
@@ -78,7 +106,7 @@ class ReviewWebController extends Controller
         $record = DB::table('entries')->find($entry) ?? abort(404);
         $status = $this->reviews->status($entry)->getData(true);
         $materials = DB::table('materials')->where('entry_id', $entry)->latest('id')->get();
-        $reviewers = User::query()->whereIn('id', DB::table('role_grants')->select('user_id')->where('role', 'SCORE')->whereNull('revoked_at'))->orderBy('name')->get(['id', 'name', 'email']);
+        $reviewers = User::query()->whereNull('disabled_at')->whereIn('id', DB::table('role_grants')->select('user_id')->where('role', 'SCORE')->whereNull('revoked_at'))->orderBy('name')->get(['id', 'name', 'email']);
 
         $scores = DB::table('scores as s')->join('assignments as a', 'a.id', '=', 's.assignment_id')->join('review_tasks as t', 't.id', '=', 'a.review_task_id')
             ->where('t.entry_id', $entry)->whereNull('a.revoked_at')->get(['s.*', 'a.rubric']);

@@ -1,0 +1,2 @@
+<label class="form-group d-block">角色<select class="custom-select" name="role" required><option value="">选择角色</option>@foreach(\App\Services\Delegation::LABELS as $code=>$name)<option value="{{ $code }}">{{ $name }}</option>@endforeach</select></label>
+<label class="form-group d-block">授权范围<select class="custom-select" name="participation_id"><option value="">全系统</option>@foreach($scopes as $s)<option value="{{ $s->id }}">{{ $s->competition }} · {{ $s->unit }} · {{ $s->kind==='school'?'参赛':'评审' }}</option>@endforeach</select></label>

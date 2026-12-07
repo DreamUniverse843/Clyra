@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware('review.account:admin')->group(function (): void {
     Route::post('competitions', [ReviewController::class, 'createCompetition']);
+    Route::patch('competitions/{competition}', [ReviewController::class, 'updateCompetition'])->whereNumber('competition');
     Route::patch('competitions/{competition}/task-count', [ReviewController::class, 'setTaskCount'])->whereNumber('competition');
     Route::post('competitions/{competition}/entries', [ReviewController::class, 'createEntry'])->whereNumber('competition');
     Route::post('competitions/{competition}/tasks', [ReviewController::class, 'generateTasks'])->whereNumber('competition');
@@ -20,4 +21,4 @@ Route::middleware('review.account:reviewer')->group(function (): void {
     Route::put('assignments/{assignment}/score', [ReviewController::class, 'score'])->whereNumber('assignment');
 });
 
-Route::middleware('review.account:authenticated')->group(__DIR__.'/workspaces.php');
+Route::middleware('review.account:authenticated')->name('api.')->group(__DIR__.'/workspaces.php');

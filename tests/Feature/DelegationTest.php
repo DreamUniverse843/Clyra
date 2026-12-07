@@ -21,7 +21,8 @@ class DelegationTest extends TestCase
         $this->post('/setup', ['token' => 'local-proof'])->assertRedirect('/setup');
         $this->get('/setup')->assertSee('设置站点');
         $this->post('/setup', ['name' => '春季盲审', 'timezone' => 'Asia/Shanghai'])->assertRedirect('/setup');
-        $this->post('/setup', ['name' => '测试管理员', 'email' => 'admin@example.test', 'password' => 'testpassword123', 'password_confirmation' => 'testpassword123'])->assertRedirect('/workspaces');
+        $this->post('/setup', ['name' => '测试管理员', 'email' => 'admin@example.test', 'password' => 'testpassword123', 'password_confirmation' => 'testpassword123'])->assertRedirect('/setup/complete');
+        $this->get('/setup/complete')->assertOk()->assertSee('初始化完成');
         $this->get('/setup')->assertNotFound();
         $this->get('/workspaces')->assertOk()->assertSee('春季盲审');
         $this->get('/system')->assertOk();

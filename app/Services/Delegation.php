@@ -18,7 +18,7 @@ class Delegation
 
     public static function grants(User $user): Builder
     {
-        return DB::table('role_grants')->where('user_id', $user->id)->whereNull('revoked_at');
+        return DB::table('role_grants')->where('user_id', $user->id)->whereNull('revoked_at')->whereIn('user_id', User::query()->whereNull('disabled_at')->select('id'));
     }
 
     public static function has(User $user, string $role): bool
@@ -68,7 +68,7 @@ class Delegation
                 abort_unless($grant->parent_id && self::grants($actor)->where('role', 'SCORE_ADMIN')->where('id', $grant->parent_id)->exists(), 403);
             }
             if ($grant->role === 'ALL') {
-                abort_unless(DB::table('role_grants')->where('role', 'ALL')->whereNull('revoked_at')->where('user_id', '!=', $grant->user_id)->exists(), 409, '必须保留一名系统管理员。');
+                abort_unless(DB::table('role_grants')->where('role', 'ALL')->whereNull('revoked_at')->where('user_id', '!=', $grant->user_id)->whereIn('user_id', User::query()->whereNull('disabled_at')->select('id'))->exists(), 409, '必须保留一名系统管理员。');
             }
             DB::table('role_grants')->whereNull('revoked_at')->where(fn ($q) => $q->where('id', $id)->orWhere('parent_id', $id))->update(['revoked_at' => now()]);
         }, 3);
@@ -80,7 +80,7 @@ class Delegation
             ->where('assignments.user_id', $user->id)->whereNull('assignments.revoked_at')
             ->whereExists(function ($q) use ($user) {
                 $q->selectRaw('1')->from('role_grants as g')->where('g.user_id', $user->id)->where('g.role', 'SCORE')->whereNull('g.revoked_at')
-                    ->where(fn ($s) => $s->whereColumn('g.participation_id','review_tasks.participation_id')
+                    ->where(fn ($s) => $s->whereColumn('g.participation_id', 'review_tasks.participation_id')
                         ->orWhere(fn ($legacy) => $legacy->whereNull('g.participation_id')->whereNull('review_tasks.participation_id')));
             });
     }

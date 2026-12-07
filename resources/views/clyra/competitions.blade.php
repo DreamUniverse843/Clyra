@@ -1,53 +1,29 @@
 <x-clyra-layout title="竞赛管理">
-    <h1>竞赛管理</h1>
-    <div class="columns">
-        <section class="panel">
-            <h2>比赛</h2>
-            @forelse ($competitions as $competition)
-                <a class="list-row" href="{{ route('manage.competition', $competition->id) }}">
-                    <strong>{{ $competition->name }}</strong>
-                    <span class="tag">每件 {{ $competition->required_tasks }} 次评分</span>
-                </a>
-            @empty
-                <p class="muted">还没有比赛。</p>
-            @endforelse
-            <x-clyra-pages :items="$competitions" />
-        </section>
-
-        <section class="panel">
-            <h2>创建比赛</h2>
-            <form method="POST" action="{{ route('manage.competitions.store') }}" class="stack">
-                @csrf
-                <label>比赛名称<input name="name" value="{{ old('name') }}" maxlength="255" required></label>
-                <label>每件作品应评分任务数<input type="number" name="required_tasks" value="{{ old('required_tasks', 2) }}" min="1" max="20" required></label>
-                <fieldset>
-                    <legend>评分维度</legend>
-                    <div id="rubric-rows" class="stack">
-                        @foreach (old('rubric', [
-                            ['key' => 'content', 'label' => '内容', 'max' => 60],
-                            ['key' => 'form', 'label' => '形式', 'max' => 40],
-                        ]) as $index => $dimension)
-                            <div class="rubric-row">
-                                <label>名称<input name="rubric[{{ $index }}][label]" value="{{ $dimension['label'] ?? '' }}" maxlength="100" required></label>
-                                <label>代码<input name="rubric[{{ $index }}][key]" value="{{ $dimension['key'] ?? '' }}" pattern="[a-z][a-z0-9_]{0,39}" required></label>
-                                <label>满分<input type="number" name="rubric[{{ $index }}][max]" value="{{ $dimension['max'] ?? '' }}" min="1" max="10000" required></label>
-                                <button class="quiet" type="button" data-remove>删除</button>
-                            </div>
-                        @endforeach
-                    </div>
-                    <button id="add-dimension" class="secondary" type="button">添加维度</button>
-                </fieldset>
-                <button>创建比赛</button>
-            </form>
-        </section>
+    <div class="d-flex justify-content-between align-items-center flex-wrap mb-3">
+        <a class="btn btn-primary" href="{{ route('manage.competitions.new') }}">创建比赛</a>
     </div>
-    <template id="rubric-template">
-        <div class="rubric-row">
-            <label>名称<input data-field="label" maxlength="100" required></label>
-            <label>代码<input data-field="key" pattern="[a-z][a-z0-9_]{0,39}" required></label>
-            <label>满分<input data-field="max" type="number" min="1" max="10000" required></label>
-            <button class="quiet" type="button" data-remove>删除</button>
-        </div>
-    </template>
-    <script src="{{ asset('clyra-rubric.js') }}" defer></script>
+    <section class="card card-body">
+        <div class="table-responsive"><table class="table table-striped">
+            <thead><tr><th>竞赛 / 届次</th><th>状态</th><th>起止时间</th><th>参赛 / 评审单位</th><th>作品</th><th>评分进度</th><th>操作</th></tr></thead>
+            <tbody>
+                @forelse($competitions as $competition)
+                <tr>
+                    <td><strong>{{ $competition->name }}</strong>@if($competition->edition)<br><small>{{ $competition->edition }}</small>@endif</td>
+                    <td><span class="badge badge-info">{{ \App\Services\CompetitionSchedule::PHASES[$competition->phase] }}</span></td>
+                    <td>@if($competition->starts_at)
+                        <span class="text-nowrap">{{ \App\Services\CompetitionSchedule::display($competition->starts_at) }}</span><br>
+                        <span class="text-nowrap">至 {{ \App\Services\CompetitionSchedule::display($competition->ends_at) }}</span>
+                    @else <span class="text-muted">待安排</span> @endif</td>
+                    <td>{{ $competition->school_count }} / {{ $competition->review_unit_count }}</td>
+                    <td>{{ $competition->entry_count }}</td>
+                    <td>{{ $competition->scored_count }} / {{ $competition->entry_count * $competition->required_tasks }}</td>
+                    <td class="text-nowrap"><a href="{{ route('manage.competition', $competition->id) }}">进入管理</a> · <a href="{{ route('manage.competitions.edit', $competition->id) }}">编辑</a></td>
+                </tr>
+                @empty
+                <tr><td colspan="7" class="text-muted">尚无竞赛。</td></tr>
+                @endforelse
+            </tbody>
+        </table></div>
+        <x-clyra-pages :items="$competitions" />
+    </section>
 </x-clyra-layout>

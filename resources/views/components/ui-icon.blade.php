@@ -16,4 +16,4 @@
         'logout'=>'M10 4H4v16h6 M9 12h12 M17 8l4 4-4 4',
     ];
 @endphp
-<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" {{ $attributes->class('ui-icon') }}><path d="{{ $paths[$name] }}"/></svg>
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" {{ $attributes->class('nav-icon') }}><path d="{{ $paths[$name] }}"/></svg>

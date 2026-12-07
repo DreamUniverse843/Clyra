@@ -24,7 +24,7 @@ add.addEventListener('click', () => {
 rows.addEventListener('click', event => {
     const remove = event.target.closest('[data-remove]');
     if (remove && rows.children.length > 1) {
-        remove.closest('.rubric-row').remove();
+        remove.closest('[data-rubric-row]').remove();
         syncRows();
         add.focus();
     }

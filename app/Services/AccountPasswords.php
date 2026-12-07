@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AccountPasswords
 {
@@ -32,6 +33,9 @@ class AccountPasswords
         return DB::transaction(function () use ($actor, $data) {
             DB::table('installation')->lockForUpdate()->find(1);
             $user = User::where('email', $data['email'])->first();
+            if ($user && ($data['new_user'] ?? false)) {
+                throw ValidationException::withMessages(['email' => '此邮箱已存在，请在用户列表中管理该账户。']);
+            }
             $password = null;
             if (! $user) {
                 $password = $data['password'] ?? self::generate($data['length'] ?? 16);

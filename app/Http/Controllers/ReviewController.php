@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\CompetitionSchedule;
 use App\Services\Delegation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -17,7 +18,16 @@ class ReviewController extends Controller
 {
     public function createCompetition(Request $request): JsonResponse
     {
-        $data = $request->validate([
+        $rubric = $request->input('rubric');
+        if (is_array($rubric) && array_is_list($rubric)) {
+            foreach ($rubric as $index => $dimension) {
+                if (is_array($dimension) && ! array_key_exists('key', $dimension)) {
+                    $rubric[$index]['key'] = 'dimension_'.($index + 1);
+                }
+            }
+            $request->merge(['rubric' => $rubric]);
+        }
+        $data = $request->validate(CompetitionSchedule::rules() + [
             'name' => 'required|string|max:255',
             'required_tasks' => 'required|integer|min:1|max:20',
             'rubric' => 'required|array|list|max:20',
@@ -28,7 +38,19 @@ class ReviewController extends Controller
         ]);
         $data['rubric'] = json_encode($data['rubric'], JSON_THROW_ON_ERROR);
 
-        return response()->json(['id' => $this->insert('competitions', $data)], 201);
+        return response()->json(['id' => $this->insert('competitions', CompetitionSchedule::normalize($data))], 201);
+    }
+
+    public function updateCompetition(Request $request, int $competition): JsonResponse
+    {
+        $this->find('competitions', $competition);
+        if ($request->hasAny(['starts_at', 'ends_at'])) {
+            $request->mergeIfMissing(['starts_at' => null, 'ends_at' => null]);
+        }
+        $data = $request->validate(CompetitionSchedule::rules() + ['name' => 'required|string|max:255']);
+        DB::table('competitions')->where('id', $competition)->update(CompetitionSchedule::normalize($data) + ['updated_at' => now()]);
+
+        return response()->json(['id' => $competition]);
     }
 
     public function setTaskCount(Request $request, int $competition): JsonResponse
@@ -176,7 +198,7 @@ class ReviewController extends Controller
             $entry = $this->locked('entries', $slot->entry_id);
             $slot = $this->locked('review_tasks', $task);
             $competition = $this->find('competitions', $entry->competition_id);
-            abort_unless(DB::table('role_grants')->where('user_id', $data['reviewer_id'])->where('role', 'SCORE')->where('participation_id', $slot->participation_id)->whereNull('revoked_at')->exists(), 422, 'Choose a reviewer.');
+            abort_unless(DB::table('role_grants')->whereIn('user_id', User::query()->whereKey($data['reviewer_id'])->whereNull('disabled_at')->select('id'))->where('role', 'SCORE')->where('participation_id', $slot->participation_id)->whereNull('revoked_at')->exists(), 422, 'Choose a reviewer.');
 
             $material = DB::table('materials')->where('entry_id', $entry->id)->where('id', $data['material_id'])->first();
             abort_unless($material && Storage::disk('local')->exists($material->path), 422, 'The selected material is unavailable.');

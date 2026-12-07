@@ -31,7 +31,7 @@ class PasswordBatchController extends Controller
         $result = DB::transaction(function () use ($data, $rows, $request) {
             DB::table('installation')->lockForUpdate()->find(1);
             abort_unless(Delegation::has($request->user(), 'ALL'), 403);
-            $output = [['email', 'name', 'password', 'status']];
+            $output = [['email', 'name', 'password', 'status', 'uid']];
             foreach ($rows as $line => $row) {
                 if ($data['operation'] === 'reset') {
                     $user = User::where('email', $row['email'])->first();
@@ -45,7 +45,7 @@ class PasswordBatchController extends Controller
                     [$user,$password] = AccountPasswords::provision($request->user(), $row + $data);
                     $status = $password === null ? '已有账户，密码保留' : '已创建';
                 }
-                $output[] = [$user->email, $user->name, $password ?? '', $status];
+                $output[] = [$user->email, $user->name, $password ?? '', $status, (string) $user->id];
             }
 
             return $output;

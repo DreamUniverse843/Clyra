@@ -21,6 +21,7 @@ class ReviewAccount
         }
 
         abort_unless($account, 401);
+        abort_if($account->disabled_at, 403);
         abort_unless($role === 'authenticated' || Delegation::has($account, $role === 'admin' ? 'ALL' : 'SCORE'), 403);
         $request->setUserResolver(fn () => $account);
 

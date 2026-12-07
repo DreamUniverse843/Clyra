@@ -29,7 +29,7 @@ php util-scripts/dev.php serve 8080
 
 脚本使用独立的 `.env.util-test` 和 `database/util-test.sqlite`。首次运行自动建库并执行迁移，后续运行保留该数据库。每次启动时，终端会列出管理员和评审员的登录邮箱与密码。用对应邮箱登录即可测试该角色。使用同一测试环境重启时，密码保持有效。
 
-如需另外创建账号，可在网页“用户与授权”中填写邮箱和初始密码。为已有账户生成 API 令牌或更改网页密码，可在另一个终端使用同一环境：
+如需另外创建账号，可在网页“用户管理”中填写邮箱和初始密码。为已有账户生成 API 令牌或更改网页密码，可在另一个终端使用同一环境：
 
 ```sh
 php artisan clyra:account admin@example.test --env=util-test

@@ -36,6 +36,13 @@ class SetupController extends Controller
             'suggestion' => $step === 3 ? AccountPasswords::generate(16) : null])->header('Cache-Control', 'private, no-store');
     }
 
+    public function complete(Request $request)
+    {
+        abort_unless($request->session()->get('setup_complete'), 404);
+
+        return view('clyra.setup-complete');
+    }
+
     public function advance(Request $request)
     {
         $state = $this->installation();
@@ -64,7 +71,7 @@ class SetupController extends Controller
             $request->session()->forget('setup');
             $request->session()->regenerate();
 
-            return redirect()->route('workspaces')->with('message', '初始化完成。请创建单位和赛事。');
+            return redirect()->route('setup.complete')->with('setup_complete', true);
         }
         $request->session()->put('setup.step', $step + 1);
 
