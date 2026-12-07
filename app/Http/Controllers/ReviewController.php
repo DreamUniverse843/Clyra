@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\Delegation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,7 +54,7 @@ class ReviewController extends Controller
         return response()->json(['required_tasks' => $count]);
     }
 
-    public function createEntry(Request $request, int $competition): JsonResponse
+    public function createEntry(Request $request, int $competition, ?int $participation = null): JsonResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:255',
@@ -61,13 +62,14 @@ class ReviewController extends Controller
         ]);
         $entry = (string) Str::uuid();
 
-        DB::transaction(function () use ($competition, $data, $entry): void {
+        DB::transaction(function () use ($competition, $data, $entry, $participation): void {
             $this->locked('competitions', $competition);
             $this->assertNewCode($competition, $data['code']);
             DB::table('entries')->insert([
                 'id' => $entry,
                 'competition_id' => $competition,
                 'title' => $data['title'],
+                'participation_id' => $participation,
                 'current_code' => $data['code'],
                 'created_at' => now(),
                 'updated_at' => now(),
@@ -172,8 +174,9 @@ class ReviewController extends Controller
 
         $id = DB::transaction(function () use ($task, $slot, $data): int {
             $entry = $this->locked('entries', $slot->entry_id);
+            $slot = $this->locked('review_tasks', $task);
             $competition = $this->find('competitions', $entry->competition_id);
-            abort_unless(User::query()->whereKey($data['reviewer_id'])->where('role', 'reviewer')->exists(), 422, 'Choose a reviewer.');
+            abort_unless(DB::table('role_grants')->where('user_id', $data['reviewer_id'])->where('role', 'SCORE')->where('participation_id', $slot->participation_id)->whereNull('revoked_at')->exists(), 422, 'Choose a reviewer.');
 
             $material = DB::table('materials')->where('entry_id', $entry->id)->where('id', $data['material_id'])->first();
             abort_unless($material && Storage::disk('local')->exists($material->path), 422, 'The selected material is unavailable.');
@@ -216,7 +219,7 @@ class ReviewController extends Controller
 
     public function assignments(Request $request): JsonResponse
     {
-        $assignments = DB::table('assignments')
+        $assignments = Delegation::assignments($request->user())
             ->leftJoin('scores', 'scores.assignment_id', '=', 'assignments.id')
             ->where('assignments.user_id', $request->user()->id)
             ->whereNull('assignments.revoked_at')
@@ -322,8 +325,7 @@ class ReviewController extends Controller
 
     private function ownedAssignment(int $assignment, int $reviewer): object
     {
-        $record = DB::table('assignments')->where('id', $assignment)->where('user_id', $reviewer)
-            ->whereNull('revoked_at')->first();
+        $record = Delegation::assignments(User::findOrFail($reviewer))->where('assignments.id', $assignment)->first(['assignments.*']);
         abort_unless($record, 404);
 
         return $record;

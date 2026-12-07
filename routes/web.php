@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\ReviewWebController;
+use App\Http\Controllers\SetupController;
+use App\Http\Controllers\WorkspaceController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/login', [ReviewWebController::class, 'loginForm'])->name('login');
@@ -28,5 +30,21 @@ Route::middleware('auth')->group(function (): void {
         Route::get('/{assignment}', [ReviewWebController::class, 'assignment'])->whereNumber('assignment')->name('assignment');
         Route::get('/{assignment}/material', [ReviewWebController::class, 'download'])->whereNumber('assignment')->name('material');
         Route::post('/{assignment}/score', [ReviewWebController::class, 'score'])->whereNumber('assignment')->name('score');
+    });
+});
+
+Route::get('/setup', [SetupController::class, 'show'])->name('setup');
+Route::post('/setup', [SetupController::class, 'advance'])->middleware('throttle:20,1');
+Route::middleware('auth')->group(function () {
+    Route::get('/workspaces', [WorkspaceController::class, 'home'])->name('workspaces');
+    require __DIR__.'/workspaces.php';
+    Route::middleware('review.account:admin,session')->controller(WorkspaceController::class)->group(function () {
+        Route::get('/system', 'system')->name('system');
+        Route::post('/system/units', 'unit');
+        Route::post('/system/participations', 'participation');
+        Route::post('/system/allocate', 'allocate');
+        Route::post('/system/settings', 'settings');
+        Route::get('/system/results', 'results')->name('system.results');
+        Route::post('/system/scores/{assignment}', 'correct')->whereNumber('assignment');
     });
 });

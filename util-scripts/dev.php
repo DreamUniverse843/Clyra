@@ -23,6 +23,8 @@ if (PHP_VERSION_ID < 80500 || ! extension_loaded('pdo_sqlite')) {
     fail('Install PHP 8.5 or later with pdo_sqlite enabled.');
 }
 
+$wizard = $command === 'serve' && in_array('--wizard', $arguments, true);
+$arguments = array_values(array_diff($arguments, ['--wizard']));
 $port = 8000;
 if ($command === 'serve') {
     $port = filter_var($arguments[0] ?? $port, FILTER_VALIDATE_INT, [
@@ -56,7 +58,7 @@ if ($command === 'test') {
     exit(runArtisan(['test', ...$arguments], $environment));
 }
 
-$database = $root.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.'util-test.sqlite';
+$database = $root.DIRECTORY_SEPARATOR.'database'.DIRECTORY_SEPARATOR.($wizard ? 'util-wizard.sqlite' : 'util-test.sqlite');
 $envFile = '.env.'.TEST_ENV;
 
 if (! is_file($envFile)) {
@@ -91,7 +93,7 @@ $environment = array_replace(getenv(), [
     'DB_DATABASE' => $database,
     'DB_URL' => '',
     'APP_CONFIG_CACHE' => $root.'/bootstrap/cache/config-util-test.php',
-    'SESSION_COOKIE' => 'clyra_util_test_session',
+    'SESSION_COOKIE' => $wizard ? 'clyra_wizard_session' : 'clyra_util_test_session',
     'SESSION_DRIVER' => 'file',
     'CACHE_STORE' => 'array',
     'QUEUE_CONNECTION' => 'sync',
@@ -105,6 +107,22 @@ if (is_file($environment['APP_CONFIG_CACHE'])) {
 $result = runArtisan(['migrate', '--env='.TEST_ENV, '--no-interaction'], $environment);
 if ($result !== 0) {
     exit($result);
+}
+
+if ($wizard) {
+    $db = new PDO('sqlite:'.$database);
+    if (! $db->query('select installed_at from installation where id=1')->fetchColumn()) {
+        echo '初始化凭据：';
+        if (runArtisan(['clyra:setup-token', '--env='.TEST_ENV], $environment) !== 0) {
+            exit(1);
+        }
+    }
+} else {
+    $result = runArtisan(['db:seed', '--class=TestLoginSeeder', '--env='.TEST_ENV], $environment);
+    if ($result !== 0) {
+        exit($result);
+    }
+
 }
 
 echo "Clyra test server: $url (Ctrl+C to stop)\n";

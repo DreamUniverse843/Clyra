@@ -97,4 +97,9 @@
             </table></div>
         </section>
     @endif
+@foreach($scores as $score)<details class="panel"><summary>更正评分 #{{ $score->id }}</summary>
+<form class="stack" method="post" action="{{ url('system/scores/'.$score->assignment_id) }}">@csrf<input type="hidden" name="previous" value="{{ hash('sha256',$score->dimensions) }}">
+@foreach(json_decode($score->rubric,true) as $d)<label>{{ $d['label'] }}<input required type="number" name="dimensions[{{ $d['key'] }}]" min="0" max="{{ $d['max'] }}" value="{{ json_decode($score->dimensions,true)[$d['key']] }}"></label>@endforeach
+<label>更正原因<input name="reason" required maxlength="255"></label><button>保存更正</button></form></details>@endforeach
+@if($revisions->isNotEmpty())<section class="panel"><h2>成绩更正记录</h2>@foreach($revisions as $r)<p>#{{ $r->score_id }} · {{ $r->name }} · {{ $r->created_at }} · {{ $r->reason }}<br>{{ $r->previous_dimensions }} → {{ $r->dimensions }}</p>@endforeach</section>@endif
 </x-clyra-layout>

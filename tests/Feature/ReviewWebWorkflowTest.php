@@ -25,7 +25,7 @@ class ReviewWebWorkflowTest extends TestCase
         $this->post('/login', ['email' => $admin->email, 'password' => 'incorrect'])
             ->assertSessionHasErrors('email');
         $this->post('/login', ['email' => $admin->email, 'password' => 'password'])->assertRedirect('/');
-        $this->get('/')->assertRedirect('/manage/competitions');
+        $this->get('/')->assertRedirect('/workspaces');
         $this->get('/manage/competitions')->assertOk()->assertSee('创建比赛');
         $this->get('/review')->assertForbidden();
 
@@ -79,5 +79,12 @@ class ReviewWebWorkflowTest extends TestCase
 
         $this->get($assignmentPage)->assertOk()->assertSee('综合成绩')->assertSee('已提交');
         $this->actingAs($admin)->get($entryPage)->assertOk()->assertSee('已评分 1 / 2');
+        $score = DB::table('scores')->first();
+        $correction = ['reason' => '复核分项', 'previous' => hash('sha256', $score->dimensions), 'dimensions' => ['content' => 50]];
+        $this->post("/system/scores/$assignment", $correction)->assertRedirect();
+        $this->post("/system/scores/$assignment", $correction)->assertConflict();
+        $this->assertDatabaseHas('score_revisions', ['actor_id' => $admin->id, 'reason' => '复核分项']);
+        $this->get($entryPage)->assertSee('复核分项');
+        $this->get('/system/results')->assertOk()->assertSee('待评齐');
     }
 }

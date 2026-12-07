@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\User;
+use App\Services\Delegation;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -20,7 +21,7 @@ class ReviewAccount
         }
 
         abort_unless($account, 401);
-        abort_unless($account->role === $role, 403);
+        abort_unless($role === 'authenticated' || Delegation::has($account, $role === 'admin' ? 'ALL' : 'SCORE'), 403);
         $request->setUserResolver(fn () => $account);
 
         return $next($request);

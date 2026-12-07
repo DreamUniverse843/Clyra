@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\InstallationState;
 use App\Http\Middleware\ReviewAccount;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -14,6 +15,8 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->web(prepend: [InstallationState::class]);
+        $middleware->api(prepend: [InstallationState::class]);
         $middleware->alias(['review.account' => ReviewAccount::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

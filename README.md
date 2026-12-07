@@ -12,25 +12,13 @@ Copy-Item .env.example .env
 New-Item -ItemType File database/database.sqlite
 php artisan key:generate
 php artisan migrate
-php artisan clyra:account admin@example.test --role=admin
-php artisan clyra:account reviewer1@example.test
-php artisan clyra:account reviewer2@example.test
+php artisan clyra:setup-token
 php artisan serve
 ```
 
-账号命令会输出一次性显示的 API 令牌。调用时使用请求头 `Authorization: Bearer <token>`。重复运行账号命令会轮换令牌。管理员管理所有比赛，评审员只能读取和提交自己的当前任务。
+打开 http://127.0.0.1:8000 并完成初始化。网页工作台支持单位、赛事、用户与授权管理，评审员在“我的任务”中下载匿名材料和提交分项成绩。
 
-## 网页操作
-
-创建账号后，为需要访问网页的账号设置密码。密码通过终端提示输入，原 API 令牌继续有效。
-
-```powershell
-php artisan clyra:web-password admin@example.test
-php artisan clyra:web-password reviewer1@example.test
-php artisan clyra:web-password reviewer2@example.test
-```
-
-打开 http://127.0.0.1:8000 登录。管理员进入竞赛管理，评审员进入「我的评审」。管理端支持登记作品、上传文件版本、预览和生成子任务、分配与改派、查看评分进度。评审端可下载已分配的匿名文件并提交分项评分。静态样式和评分维度编辑脚本直接由 Laravel 的 public 目录提供。
+需要 JSON API 时，在服务器运行 `php artisan clyra:account 用户邮箱` 为指定账号生成或轮换令牌，使用请求头 `Authorization: Bearer <token>`。单独添加单位角色可指定 `--role=SCORE --scope=赛事参与关系ID`。运行 `php artisan clyra:web-password 用户邮箱` 可单独设置网页密码。
 
 ## 评审流程
 
@@ -59,3 +47,13 @@ php artisan test
 ```
 
 Windows、macOS 和 Linux 的一键启动和测试命令见 [util-scripts](util-scripts/README.md)。
+
+## 初始化与角色委托
+
+正式部署时先配置 Laravel 环境、应用密钥与数据库，执行 `php artisan migrate --force`，再运行 `php artisan clyra:setup-token`。首次访问站点按向导输入凭据、系统名称、时区和首位管理员。初始化完成后向导关闭。已有旧版管理员的库在迁移时自动进入已安装状态。
+
+系统管理员在工作台创建单位和赛事，将单位以参赛方或评审方身份加入赛事，再授予对应角色。系统角色 `ALL` 全局有效，`SCORE_ADMIN`、`SCORE` 和 `SCHOOL_ADMIN` 的新网页授权按单位和赛事生效。评审单位管理员可以向本单位评审员委托评分；撤销管理员授权时，一并撤销经该授权派生的评分授权。已有独立授权继续有效。
+
+参赛单位从单位工作区登记作品、上传材料。系统管理员生成任务后从“评审调度”指定承办单位，由评审单位分派给本单位评审员。旧库中的作品、任务与评审员可在系统管理页逐项确认归属。旧任务上的有效分派在归属确认前继续使用。成绩更正需填写原因，可在作品详情查看更正前后的分项和操作者。
+
+单位工作区的 JSON API 使用同一套授权。通过 `GET /api/units/{scope}` 获取当前工作区，scope 为赛事参与关系 ID。登记作品、上传材料、分派任务与授权操作见 `routes/workspaces.php`。请求使用 Bearer token 和 `Accept: application/json`。

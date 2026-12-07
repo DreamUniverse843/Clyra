@@ -44,7 +44,7 @@ class ReviewWebController extends Controller
 
     public function home(Request $request): RedirectResponse
     {
-        return redirect()->route($request->user()->role === 'admin' ? 'manage.competitions' : 'review.assignments');
+        return redirect()->route('workspaces');
     }
 
     public function competitions(): View
@@ -78,9 +78,15 @@ class ReviewWebController extends Controller
         $record = DB::table('entries')->find($entry) ?? abort(404);
         $status = $this->reviews->status($entry)->getData(true);
         $materials = DB::table('materials')->where('entry_id', $entry)->latest('id')->get();
-        $reviewers = User::query()->where('role', 'reviewer')->orderBy('name')->get(['id', 'name', 'email']);
+        $reviewers = User::query()->whereIn('id', DB::table('role_grants')->select('user_id')->where('role', 'SCORE')->whereNull('revoked_at'))->orderBy('name')->get(['id', 'name', 'email']);
 
-        return view('clyra.entry', ['entry' => $record, ...compact('status', 'materials', 'reviewers')]);
+        $scores = DB::table('scores as s')->join('assignments as a', 'a.id', '=', 's.assignment_id')->join('review_tasks as t', 't.id', '=', 'a.review_task_id')
+            ->where('t.entry_id', $entry)->whereNull('a.revoked_at')->get(['s.*', 'a.rubric']);
+        $revisions = DB::table('score_revisions as r')->join('users as u', 'u.id', '=', 'r.actor_id')
+            ->whereIn('r.score_id', DB::table('scores as s')->join('assignments as a', 'a.id', '=', 's.assignment_id')->join('review_tasks as t', 't.id', '=', 'a.review_task_id')->where('t.entry_id', $entry)->select('s.id'))
+            ->orderBy('r.id')->get(['r.*', 'u.name']);
+
+        return view('clyra.entry', ['entry' => $record, ...compact('status', 'materials', 'reviewers', 'scores', 'revisions')]);
     }
 
     public function createCompetition(Request $request): RedirectResponse

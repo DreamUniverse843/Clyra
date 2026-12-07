@@ -19,3 +19,5 @@ Route::middleware('review.account:reviewer')->group(function (): void {
     Route::get('assignments/{assignment}/material', [ReviewController::class, 'download'])->whereNumber('assignment');
     Route::put('assignments/{assignment}/score', [ReviewController::class, 'score'])->whereNumber('assignment');
 });
+
+Route::middleware('review.account:authenticated')->group(__DIR__.'/workspaces.php');

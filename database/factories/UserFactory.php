@@ -4,6 +4,7 @@ namespace Database\Factories;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
@@ -36,6 +37,19 @@ class UserFactory extends Factory
     /**
      * Indicate that the model's email address should be unverified.
      */
+    public function configure(): static
+    {
+        return $this->afterCreating(function (User $user) {
+            if (! isset($user->role)) {
+                return;
+            }
+            DB::table('role_grants')->insert(['user_id' => $user->id, 'role' => $user->role === 'admin' ? 'ALL' : 'SCORE', 'created_at' => now()]);
+            if ($user->role === 'admin') {
+                DB::table('installation')->update(['installed_at' => now()]);
+            }
+        });
+    }
+
     public function unverified(): static
     {
         return $this->state(fn (array $attributes) => [
