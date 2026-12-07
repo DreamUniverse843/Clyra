@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\AccountPasswords;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,10 @@ class SetupController extends Controller
     {
         $this->installation();
 
-        return view('clyra.setup', ['step' => $request->session()->get('setup.step', 1), 'checks' => $this->checks()]);
+        $step = $request->session()->get('setup.step', 1);
+
+        return response()->view('clyra.setup', ['step' => $step, 'checks' => $this->checks(),
+            'suggestion' => $step === 3 ? AccountPasswords::generate(16) : null])->header('Cache-Control', 'private, no-store');
     }
 
     public function advance(Request $request)

@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\User;
+use App\Services\AccountPasswords;
 use App\Services\Delegation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,11 +31,11 @@ class WorkspaceController extends Controller
 
         return view('clyra.system', [
             'units' => DB::table('units')->orderBy('name')->get(), 'competitions' => DB::table('competitions')->latest('id')->get(),
-            'scopes' => Delegation::scopes()->get(), 'grants' => DB::table('role_grants as g')->join('users as u', 'g.user_id', '=', 'u.id')->orderByDesc('g.id')->paginate(40, ['g.*', 'u.email']),
+            'scopes' => Delegation::scopes()->get(), 'grants' => DB::table('role_grants as g')->join('users as u', 'g.user_id', '=', 'u.id')->orderByDesc('g.id')->paginate(40, ['g.*', 'u.email'])->withQueryString(),
             'entries' => DB::table('entries')->whereNull('participation_id')->orderBy('competition_id')->get(),
             'tasks' => DB::table('review_tasks as t')->join('entries as e', 'e.id', '=', 't.entry_id')->whereNull('t.participation_id')
                 ->select('t.id', 't.number', 'e.current_code', 'e.competition_id')->get(),
-            'activity' => DB::table('activity_log as l')->leftJoin('users as u', 'u.id', '=', 'l.actor_id')->orderByDesc('l.id')->paginate(30, ['l.*', 'u.email'], 'log_page'),
+            'activity' => DB::table('activity_log as l')->leftJoin('users as u', 'u.id', '=', 'l.actor_id')->orderByDesc('l.id')->paginate(30, ['l.*', 'u.email'], 'log_page')->withQueryString(),
             'settings' => DB::table('installation')->find(1),
         ]);
     }
@@ -121,14 +121,13 @@ class WorkspaceController extends Controller
     public function grant(Request $r)
     {
         $data = $r->validate(['email' => 'required|email', 'role' => ['required', Rule::in(array_keys(Delegation::LABELS))], 'participation_id' => 'nullable|integer', 'name' => 'nullable|string|max:100', 'password' => 'nullable|string|min:12|max:72']);
-        DB::transaction(function () use ($data, $r) {
-            $user = User::where('email', $data['email'])->first();
-            if (! $user) {
-                abort_unless(filled($data['password'] ?? null), 422, '创建新账户时需要初始密码。');
-                $user = User::create(['email' => $data['email'], 'name' => $data['name'] ?? $data['email'], 'password' => $data['password']]);
-            }
-            Delegation::grant($r->user(), $user, $data['role'], $data['participation_id'] ?? null);
-        }, 3);
+        [$user,$password] = AccountPasswords::provision($r->user(), $data);
+        if ($password !== null && empty($data['password'])) {
+            $result = ['email' => $user->email, 'password' => $password];
+
+            return ($r->expectsJson() ? response()->json(['saved' => true] + $result) : response()->view('clyra.generated-password', $result))
+                ->header('Cache-Control', 'no-store, private');
+        }
 
         return $r->expectsJson() ? response()->json(['saved' => true]) : back()->with('message', '授权已保存。');
     }
@@ -183,6 +182,6 @@ class WorkspaceController extends Controller
         abort_unless($p->kind === 'score' && DB::table('review_tasks')->where('id', $task)->where('participation_id', $scope)->exists(), 404);
         $result = $reviews->assign($r, $task);
 
-        return $r->expectsJson() ? $result : back()->with('message','任务已发放。');
+        return $r->expectsJson() ? $result : back()->with('message', '任务已发放。');
     }
 }

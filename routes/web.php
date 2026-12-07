@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\PasswordBatchController;
 use App\Http\Controllers\ReviewWebController;
 use App\Http\Controllers\SetupController;
 use App\Http\Controllers\WorkspaceController;
@@ -38,6 +39,10 @@ Route::post('/setup', [SetupController::class, 'advance'])->middleware('throttle
 Route::middleware('auth')->group(function () {
     Route::get('/workspaces', [WorkspaceController::class, 'home'])->name('workspaces');
     require __DIR__.'/workspaces.php';
+    Route::middleware('review.account:admin,session')->controller(PasswordBatchController::class)->group(function () {
+        Route::get('/system/accounts/template', 'template')->name('accounts.template');
+        Route::post('/system/accounts/passwords', 'import')->name('accounts.passwords');
+    });
     Route::middleware('review.account:admin,session')->controller(WorkspaceController::class)->group(function () {
         Route::get('/system', 'system')->name('system');
         Route::post('/system/units', 'unit');
