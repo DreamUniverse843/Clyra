@@ -6,8 +6,7 @@ function syncRows() {
     const entries = [...rows.children];
     entries.forEach((row, index) => {
         row.querySelectorAll('input').forEach(input => {
-            const field = input.dataset.field ?? input.name.split('[').at(-1).slice(0, -1);
-            input.name = `rubric[${index}][${field}]`;
+            input.name = `rubric[${index}][${input.dataset.field}]`;
         });
         row.querySelector('[data-remove]').disabled = entries.length === 1;
     });

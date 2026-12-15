@@ -24,8 +24,10 @@ class AppServiceProvider extends ServiceProvider
         View::composer('components.clyra-layout', function ($view) {
             $user = auth()->user();
             if ($user) {
+                $roles = Delegation::grants($user)->distinct()->pluck('role');
+                $view->with('currentRoles', $roles);
                 $scopes = Delegation::scopes();
-                if (! Delegation::has($user, 'ALL')) {
+                if (! $roles->contains('ALL')) {
                     $scopes->whereIn('p.id', Delegation::grants($user)->whereIn('role', ['SCHOOL_ADMIN', 'SCORE_ADMIN'])->select('participation_id'));
                 }
                 $view->with('workspaceOptions', $scopes->get());

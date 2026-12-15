@@ -1,0 +1,21 @@
+.breadcrumb {
+    font-size: 14px;
+}
+
+.info-box .info-box-content.user-details {
+    min-width: 0;
+    overflow: visible;
+}
+
+.user-menu .text-truncate {
+    max-width: 15rem;
+}
+
+.main-header .dropdown-menu {
+    max-height: 75vh;
+    overflow-y: auto;
+}
+
+.sidebar-mini.sidebar-collapse:not(.sidebar-open) .main-sidebar:not(:hover) .user-panel .badge {
+    display: none;
+}

@@ -1,28 +1,30 @@
-<x-clyra-layout :title="'评审任务 #'.$assignment['id']">
-    <a class="d-inline-block mb-3" href="{{ route('review.assignments') }}">← 我的评审</a>
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <span class="badge {{ $assignment['submitted'] ? 'badge-success' : 'badge-secondary' }}">{{ $assignment['submitted'] ? '已提交' : '待评分' }}</span>
-    </div>
-    <div class="card-deck">
-        <section class="card card-body">
-            <h2>评审文件</h2>
-            <a class="btn btn-default" href="{{ route('review.material', $assignment['id']) }}">下载评审文件</a>
-        </section>
-        <section class="card card-body">
-            <h2>评分</h2>
-            @if ($assignment['submitted'])
-                <p class="lead">综合成绩 <strong>{{ $assignment['total'] }}</strong></p>
+<x-clyra-layout :title="'评审任务 #'.$assignment['id']" :parents="['我的评审' => route('review.assignments')]">
+    <div class="row">
+        <div class="col-md-6">
+            <x-panel title="评审文件" class="card-info">
+                <a class="btn btn-default" href="{{ route('review.material', $assignment['id']) }}"><i class="fas fa-download mr-1"></i>下载评审文件</a>
+            </x-panel>
+        </div>
+        <div class="col-md-6">
+            @if($assignment['submitted'])
+                <x-panel class="card-success" title="已提交">综合成绩 <strong>{{ $assignment['total'] }}</strong></x-panel>
             @else
-                <form method="POST" action="{{ route('review.score', $assignment['id']) }}" >
+                <form method="post" action="{{ route('review.score', $assignment['id']) }}">
                     @csrf
-                    @foreach ($assignment['rubric'] as $dimension)
-                        <label class="form-group d-block">{{ $dimension['label'] }} <small>满分 {{ $dimension['max'] }}</small>
-                            <input class="form-control" type="number" name="dimensions[{{ $dimension['key'] }}]" min="0" max="{{ $dimension['max'] }}" step="1" value="{{ old('dimensions.'.$dimension['key']) }}" required>
-                        </label>
-                    @endforeach
-                    <button class="btn btn-primary">提交评分</button>
+                    <x-panel class="card-primary" title="待评分">
+                        @foreach($assignment['rubric'] as $dimension)
+                            <div class="form-group row">
+                                <label class="col-sm-4 col-form-label" for="score-{{ $loop->index }}">{{ $dimension['label'] }}</label>
+                                <div class="col-sm-8 input-group">
+                                    <input class="form-control" id="score-{{ $loop->index }}" type="number" name="dimensions[{{ $dimension['key'] }}]" min="0" max="{{ $dimension['max'] }}" step="1" value="{{ old('dimensions.'.$dimension['key']) }}" required>
+                                    <div class="input-group-append"><span class="input-group-text">满分 {{ $dimension['max'] }}</span></div>
+                                </div>
+                            </div>
+                        @endforeach
+                        <x-slot:footer><button class="btn btn-primary">提交评分</button></x-slot:footer>
+                    </x-panel>
                 </form>
             @endif
-        </section>
+        </div>
     </div>
 </x-clyra-layout>

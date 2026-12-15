@@ -22,7 +22,7 @@ class UserManagementController extends Controller
         $users = User::query()->when($search !== '', fn ($query) => $query->where(fn ($match) => $match
             ->whereLike('name', '%'.$search.'%')->orWhereLike('email', '%'.$search.'%')
             ->when($uid !== false, fn ($match) => $match->orWhere('id', $uid))))
-            ->latest('id')->paginate(25)->withQueryString();
+            ->latest('id')->paginate(10)->withQueryString();
         $roles = DB::table('role_grants')->whereIn('user_id', $users->pluck('id'))->whereNull('revoked_at')
             ->get(['user_id', 'role'])->groupBy('user_id');
 
@@ -50,8 +50,8 @@ class UserManagementController extends Controller
     public function update(Request $request, User $user)
     {
         $user->update($request->validate([
-            'name' => 'required|string|max:100',
-            'email' => ['required', 'email', 'max:254', Rule::unique('users')->ignore($user)],
+            'name' => 'required_without:email|filled|string|max:100',
+            'email' => ['required_without:name', 'filled', 'email', 'max:254', Rule::unique('users')->ignore($user)],
         ]));
 
         return back()->with('message', '账户资料已保存。');

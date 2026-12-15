@@ -1,5 +1,5 @@
 @forelse($roles->get($user->id, collect())->pluck('role')->unique() as $role)
-    <span class="badge badge-info">{{ \App\Services\Delegation::LABELS[$role] }}</span>
+    {{ \App\Services\Delegation::LABELS[$role] }}{{ $loop->last ? '' : '、' }}
 @empty
     <span class="text-muted">暂无授权</span>
 @endforelse

@@ -17,12 +17,16 @@ class WorkspaceController extends Controller
         $scopes = Delegation::scopes()->when(! $all, fn ($q) => $q->whereIn('p.id', $grants->whereIn('role', ['SCHOOL_ADMIN', 'SCORE_ADMIN'])->pluck('participation_id')))->get();
 
         $overview = $all ? [
+            '用户总数' => DB::table('users')->count(),
+            '竞赛总数' => DB::table('competitions')->count(),
             '待补材料' => DB::table('entries')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('materials')->whereColumn('entry_id', 'entries.id'))->count(),
             '待分派子任务' => DB::table('review_tasks')->whereNotExists(fn ($q) => $q->selectRaw('1')->from('assignments')->whereColumn('review_task_id', 'review_tasks.id')->whereNull('revoked_at'))->count(),
             '已完成评分' => DB::table('scores')->join('assignments', 'assignments.id', '=', 'scores.assignment_id')->whereNull('revoked_at')->count(),
         ] : [];
 
-        return view('clyra.workspaces', compact('all', 'grants', 'scopes', 'overview'));
+        $recentCompetitions = $all ? DB::table('competitions')->latest('id')->limit(6)->get() : collect();
+
+        return view('clyra.workspaces', compact('all', 'grants', 'scopes', 'overview', 'recentCompetitions'));
     }
 
     public function system(Request $r)

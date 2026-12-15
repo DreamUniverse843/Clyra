@@ -1,3 +1,12 @@
-<label class="form-group d-block">登录邮箱<input class="form-control" type="email" name="email" required></label>
-<label class="form-group d-block">新账户姓名<input class="form-control" name="name"></label>
-<label class="form-group d-block">初始密码（留空自动生成）<input class="form-control" type="password" name="password" placeholder="自动生成 16 位随机密码" minlength="12" autocomplete="new-password"></label>
+<div class="form-group">
+    <label for="email">登录邮箱</label>
+    <input class="form-control" id="email" type="email" name="email" value="{{ old('email') }}" autocomplete="off" required>
+</div>
+<div class="form-group">
+    <label for="name">新账户姓名</label>
+    <input class="form-control" id="name" name="name" maxlength="100" value="{{ old('name') }}">
+</div>
+<div class="form-group">
+    <label for="password">初始密码</label>
+    <input class="form-control" id="password" type="password" name="password" placeholder="留空自动生成 16 位随机密码" minlength="12" maxlength="72" autocomplete="new-password">
+</div>

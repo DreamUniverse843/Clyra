@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AvatarController;
 use App\Http\Controllers\PasswordBatchController;
 use App\Http\Controllers\ReviewWebController;
 use App\Http\Controllers\SetupController;
@@ -14,6 +15,10 @@ Route::post('/logout', [ReviewWebController::class, 'logout'])->middleware('auth
 
 Route::middleware(['auth', ActiveAccount::class])->group(function (): void {
     Route::get('/', [ReviewWebController::class, 'home'])->name('dashboard');
+    Route::view('/profile', 'clyra.profile')->name('profile');
+    Route::get('/avatars/{user}', [AvatarController::class, 'show'])->whereNumber('user')->name('avatar.show');
+    Route::post('/profile/avatar', [AvatarController::class, 'update'])->name('avatar.update');
+    Route::delete('/profile/avatar', [AvatarController::class, 'destroy'])->name('avatar.destroy');
 
     Route::prefix('manage')->name('manage.')->middleware('review.account:admin,session')->group(function (): void {
         Route::get('/competitions', [ReviewWebController::class, 'competitions'])->name('competitions');

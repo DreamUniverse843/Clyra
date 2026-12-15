@@ -1,36 +1,51 @@
-<x-clyra-layout title="首次初始化">
-    <section class="card card-outline card-primary">
-        <div class="card-header"><h1 class="card-title">{{ [1=>'检查运行环境',2=>'设置站点',3=>'创建系统管理员'][$step] }}</h1></div>
-        <div class="card-body">
-            <ol class="list-inline" aria-label="初始化步骤">
-                @foreach(['环境','站点','管理员','完成'] as $stage)
-                    <li class="list-inline-item badge {{ $loop->iteration === $step ? 'badge-primary' : 'badge-light' }}" @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $stage }}</li>
-                @endforeach
-            </ol>
-            <form method="post">
-                @csrf
-                @if($step===1)
-                    <ul class="list-group mb-3">
-                        @foreach($checks as $label=>$ok)
-                            <li class="list-group-item d-flex justify-content-between">{{ $label }} <span class="badge {{ $ok ? 'badge-success' : 'badge-danger' }}">{{ $ok ? '就绪' : '需修复' }}</span></li>
-                        @endforeach
-                    </ul>
-                    <label class="form-group d-block">初始化凭据<input class="form-control" type="password" name="token" required></label>
-                    <p>在部署服务器运行 <code>php artisan clyra:setup-token</code> 获取凭据。</p>
-                @elseif($step===2)
-                    <label class="form-group d-block">系统名称<input class="form-control" name="name" value="{{ old('name','Clyra') }}" required></label>
-                    <label class="form-group d-block">系统时区<input class="form-control" name="timezone" value="{{ old('timezone','Asia/Shanghai') }}" required></label>
-                @else
-                    <label class="form-group d-block">管理员姓名<input class="form-control" name="name" value="{{ old('name') }}" required></label>
-                    <label class="form-group d-block">登录邮箱<input class="form-control" type="email" name="email" value="{{ old('email') }}" required></label>
-                    <button type="button" class="btn btn-default mb-2" id="use-generated" data-password="{{ $suggestion }}">使用随机生成的密码</button>
-                    <output id="generated-value" class="alert alert-info" aria-live="polite" hidden></output>
-                    <script defer src="{{ asset('clyra-setup.js') }}"></script>
-                    <label class="form-group d-block">密码（至少 12 个字符）<input class="form-control" type="password" name="password" autocomplete="new-password" required minlength="12"></label>
-                    <label class="form-group d-block">确认密码<input class="form-control" type="password" name="password_confirmation" autocomplete="new-password" required minlength="12"></label>
-                @endif
-                <button class="btn btn-primary btn-block">{{ $step===3 ? '完成初始化并进入工作台' : '下一步' }}</button>
-            </form>
-        </div>
-    </section>
-</x-clyra-layout>
+<x-setup-layout :title="[1 => '检查运行环境', 2 => '设置站点', 3 => '创建系统管理员'][$step]">
+    <form method="post" class="form-horizontal">
+        @csrf
+        @if($step === 1)
+            <table class="table mb-2">
+                <tbody>
+                    @foreach($checks as $label => $ok)
+                        <tr><td>{{ $label }}</td><td class="text-right {{ $ok ? 'text-success' : 'text-error' }}">{{ $ok ? '就绪' : '需修复' }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <div class="form-group">
+                <label class="form-label col-4" for="token">初始化凭据</label>
+                <div class="col-8"><input class="form-input" type="password" id="token" name="token" required></div>
+            </div>
+            <p><small>在服务器运行 <code>php artisan clyra:setup-token</code> 获取凭据。</small></p>
+        @elseif($step === 2)
+            <div class="form-group">
+                <label class="form-label col-4" for="name">系统名称</label>
+                <div class="col-8"><input class="form-input" id="name" name="name" value="{{ old('name', 'Clyra') }}" required></div>
+            </div>
+            <div class="form-group">
+                <label class="form-label col-4" for="timezone">系统时区</label>
+                <div class="col-8"><input class="form-input" id="timezone" name="timezone" value="{{ old('timezone', 'Asia/Shanghai') }}" required></div>
+            </div>
+        @else
+            <div class="form-group">
+                <label class="form-label col-4" for="name">管理员姓名</label>
+                <div class="col-8"><input class="form-input" id="name" name="name" value="{{ old('name') }}" required></div>
+            </div>
+            <div class="form-group">
+                <label class="form-label col-4" for="email">登录邮箱</label>
+                <div class="col-8"><input class="form-input" id="email" type="email" name="email" value="{{ old('email') }}" required></div>
+            </div>
+            <div class="form-group">
+                <label class="form-label col-4" for="password">密码</label>
+                <div class="col-8">
+                    <input class="form-input" id="password" type="password" name="password" autocomplete="new-password" placeholder="至少 12 个字符" required minlength="12" maxlength="72">
+                    <button type="button" class="btn btn-link" id="use-generated" data-password="{{ $suggestion }}">使用随机生成的密码</button>
+                </div>
+            </div>
+            <output id="generated-value" class="toast toast-primary" aria-live="polite" hidden></output>
+            <script defer src="{{ asset('clyra-setup.js') }}"></script>
+            <div class="form-group">
+                <label class="form-label col-4" for="confirm">确认密码</label>
+                <div class="col-8"><input class="form-input" id="confirm" type="password" name="password_confirmation" autocomplete="new-password" required minlength="12" maxlength="72"></div>
+            </div>
+        @endif
+        <p class="step"><button class="btn btn-primary">{{ $step === 3 ? '完成初始化' : '下一步' }}</button></p>
+    </form>
+</x-setup-layout>
