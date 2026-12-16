@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\CompetitionSchedule;
 use App\Services\Delegation;
+use App\Services\Submissions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -12,7 +13,6 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpFoundation\StreamedResponse;
-use Throwable;
 
 class ReviewController extends Controller
 {
@@ -59,12 +59,13 @@ class ReviewController extends Controller
 
         DB::transaction(function () use ($competition, $count): void {
             $record = $this->locked('competitions', $competition);
+            abort_if($count !== $record->required_tasks && DB::table('entries')->where('competition_id', $competition)->whereNotNull('published_at')->exists(), 409, __('请先撤回已发布的成绩。'));
             if ($count < $record->required_tasks) {
                 $hasExtraTasks = DB::table('review_tasks')
                     ->join('entries', 'entries.id', '=', 'review_tasks.entry_id')
                     ->where('entries.competition_id', $competition)
                     ->where('review_tasks.number', '>', $count)->exists();
-                abort_if($hasExtraTasks, 409, 'Existing tasks exceed the requested count.');
+                abort_if($hasExtraTasks, 409, __('Existing tasks exceed the requested count.'));
             }
 
             DB::table('competitions')->where('id', $competition)->update([
@@ -123,29 +124,9 @@ class ReviewController extends Controller
 
     public function uploadMaterial(Request $request, string $entry): JsonResponse
     {
-        $this->find('entries', $entry);
-        $file = $request->validate([
-            'material' => 'required|file|max:102400|mimes:pdf,jpg,jpeg,png,mp3,mp4,webm,txt',
-        ])['material'];
-        abort_if($file->getSize() === 0, 422, 'The uploaded file is empty.');
-        $sha256 = hash_file('sha256', $file->getPathname());
-        abort_if($sha256 === false, 422, 'The uploaded file could not be read.');
-        $path = $file->store('review-materials', 'local');
-        abort_if($path === false, 500, 'The uploaded file could not be stored.');
+        $file = $request->validate(['material' => Submissions::fileRule()])['material'];
 
-        try {
-            $id = $this->insert('materials', [
-                'entry_id' => $entry,
-                'path' => $path,
-                'sha256' => $sha256,
-                'mime' => $file->getMimeType() ?: 'application/octet-stream',
-            ]);
-        } catch (Throwable $exception) {
-            Storage::disk('local')->delete($path);
-            throw $exception;
-        }
-
-        return response()->json(['id' => $id, 'sha256' => $sha256], 201);
+        return response()->json(Submissions::upload($entry, $file), 201);
     }
 
     public function generateTasks(Request $request, int $competition): JsonResponse
@@ -156,9 +137,9 @@ class ReviewController extends Controller
             $record = $this->locked('competitions', $competition);
             $counts = ['eligible_entries' => 0, 'blocked_entries' => [], 'required' => 0, 'existing' => 0, 'to_generate' => 0, 'generated' => 0];
 
-            foreach (DB::table('entries')->where('competition_id', $competition)->orderBy('id')->cursor() as $entry) {
+            foreach (DB::table('entries')->where('competition_id', $competition)->orderBy('id')->lockForUpdate()->cursor() as $entry) {
                 $material = DB::table('materials')->where('entry_id', $entry->id)->latest('id')->first();
-                if (! $material || ! Storage::disk('local')->exists($material->path)) {
+                if (! $material || $material->state !== 'approved' || ! Storage::disk('local')->exists($material->path)) {
                     $counts['blocked_entries'][] = $entry->current_code;
 
                     continue;
@@ -198,16 +179,22 @@ class ReviewController extends Controller
             $entry = $this->locked('entries', $slot->entry_id);
             $slot = $this->locked('review_tasks', $task);
             $competition = $this->find('competitions', $entry->competition_id);
-            abort_unless(DB::table('role_grants')->whereIn('user_id', User::query()->whereKey($data['reviewer_id'])->whereNull('disabled_at')->select('id'))->where('role', 'SCORE')->where('participation_id', $slot->participation_id)->whereNull('revoked_at')->exists(), 422, 'Choose a reviewer.');
+            abort_unless(DB::table('role_grants')->whereIn('user_id', User::query()->whereKey($data['reviewer_id'])->whereNull('disabled_at')->select('id'))->where('role', 'SCORE')->where('participation_id', $slot->participation_id)->whereNull('revoked_at')->exists(), 422, __('Choose a reviewer.'));
 
-            $material = DB::table('materials')->where('entry_id', $entry->id)->where('id', $data['material_id'])->first();
-            abort_unless($material && Storage::disk('local')->exists($material->path), 422, 'The selected material is unavailable.');
+            Submissions::assertUnpublished($entry);
+            Submissions::assertIndependent($entry, (int) $data['reviewer_id'], $slot->participation_id);
+            $versions = DB::table('materials')->where('entry_id', $entry->id);
+            if ($entry->contestant_id) {
+                abort_unless((clone $versions)->latest('id')->value('id') === (int) $data['material_id'], 422, __('The selected material is unavailable.'));
+            }
+            $material = $versions->where('state', 'approved')->find($data['material_id']);
+            abort_unless($material && Storage::disk('local')->exists($material->path), 422, __('The selected material is unavailable.'));
             $current = DB::table('assignments')->where('review_task_id', $task)->whereNull('revoked_at')->first();
             $expected = $data['replaces_assignment_id'] ?? null;
             abort_if(
                 ($current && (int) $expected !== (int) $current->id) || (! $current && $expected !== null),
                 409,
-                'The current assignment changed. Reload the task before reassigning.'
+                __('The current assignment changed. Reload the task before reassigning.')
             );
 
             $alreadyAssigned = DB::table('assignments')
@@ -216,7 +203,7 @@ class ReviewController extends Controller
                 ->where('review_tasks.id', '!=', $task)
                 ->where('assignments.user_id', $data['reviewer_id'])
                 ->whereNull('assignments.revoked_at')->exists();
-            abort_if($alreadyAssigned, 409, 'This reviewer already has another task for this entry.');
+            abort_if($alreadyAssigned, 409, __('This reviewer already has another task for this entry.'));
 
             if ($current) {
                 DB::table('assignments')->where('id', $current->id)->update([
@@ -246,11 +233,13 @@ class ReviewController extends Controller
             ->where('assignments.user_id', $request->user()->id)
             ->whereNull('assignments.revoked_at')
             ->orderBy('assignments.id')
-            ->get(['assignments.id', 'assignments.rubric', 'scores.total'])
+            ->get(['assignments.id', 'assignments.rubric', 'assignments.draft', 'scores.total', 'scores.comment'])
             ->map(fn ($row) => [
                 'id' => $row->id,
                 'rubric' => json_decode($row->rubric, true, flags: JSON_THROW_ON_ERROR),
                 'submitted' => $row->total !== null,
+                'draft' => $row->draft ? json_decode($row->draft, true, flags: JSON_THROW_ON_ERROR) : null,
+                'comment' => $row->comment,
                 'total' => $row->total,
             ]);
 
@@ -279,21 +268,35 @@ class ReviewController extends Controller
             $record = $this->ownedAssignment($assignment, $request->user()->id);
             $rubric = json_decode($record->rubric, true, flags: JSON_THROW_ON_ERROR);
             $keys = array_column($rubric, 'key');
-            $rules = ['dimensions' => 'required|array:'.implode(',', $keys)];
+            $draft = $request->boolean('draft');
+            $rules = [
+                'draft' => 'sometimes|boolean',
+                'comment' => 'nullable|string|max:2000',
+                'dimensions' => ($draft ? 'sometimes' : 'required').'|array:'.implode(',', $keys),
+            ];
             foreach ($rubric as $dimension) {
-                $rules['dimensions.'.$dimension['key']] = 'required|integer|min:0|max:'.$dimension['max'];
+                $rules['dimensions.'.$dimension['key']] = ($draft ? 'nullable' : 'required').'|integer|min:0|max:'.$dimension['max'];
             }
-            $dimensions = array_map('intval', $request->validate($rules)['dimensions']);
+            $data = $request->validate($rules);
+            $comment = $data['comment'] ?? null;
+            $dimensions = array_map('intval', array_filter($data['dimensions'] ?? [], fn ($value) => $value !== null));
             ksort($dimensions);
             $total = array_sum($dimensions);
             $existing = DB::table('scores')->where('assignment_id', $assignment)->first();
             if ($existing) {
-                abort_unless(json_decode($existing->dimensions, true, flags: JSON_THROW_ON_ERROR) == $dimensions, 409, 'This assignment already has a submitted score.');
+                abort_unless(! $draft && $comment === $existing->comment && json_decode($existing->dimensions, true, flags: JSON_THROW_ON_ERROR) == $dimensions, 409, __('This assignment already has a submitted score.'));
 
                 return response()->json(['id' => $existing->id, 'total' => $existing->total]);
             }
 
+            DB::table('assignments')->where('id', $assignment)->update([
+                'draft' => $draft ? json_encode(compact('dimensions', 'comment'), JSON_THROW_ON_ERROR) : null, 'updated_at' => now(),
+            ]);
+            if ($draft) {
+                return response()->json(['saved' => true]);
+            }
             $id = $this->insert('scores', [
+                'comment' => $comment,
                 'assignment_id' => $assignment,
                 'dimensions' => json_encode($dimensions, JSON_THROW_ON_ERROR),
                 'total' => $total,
@@ -349,6 +352,8 @@ class ReviewController extends Controller
     {
         $record = Delegation::assignments(User::findOrFail($reviewer))->where('assignments.id', $assignment)->first(['assignments.*']);
         abort_unless($record, 404);
+        $task = $this->find('review_tasks', $record->review_task_id);
+        Submissions::assertIndependent($this->find('entries', $task->entry_id), $reviewer, $task->participation_id);
 
         return $record;
     }
@@ -356,7 +361,7 @@ class ReviewController extends Controller
     private function assertNewCode(int $competition, string $code): void
     {
         if (DB::table('entry_codes')->where('competition_id', $competition)->where('code', $code)->exists()) {
-            throw ValidationException::withMessages(['code' => 'This code is already reserved in the competition.']);
+            throw ValidationException::withMessages(['code' => __('This code is already reserved in the competition.')]);
         }
     }
 

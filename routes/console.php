@@ -2,10 +2,32 @@
 
 use App\Models\User;
 use App\Services\Delegation;
+use App\Services\Mailbox;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Str;
+
+Artisan::command('clyra:mail-sync', function (Mailbox $mailbox): int {
+    try {
+        $result = $mailbox->sync();
+    } catch (Throwable) {
+        $this->error('Mailbox sync interrupted. Check POP3 settings and connectivity.');
+
+        return 1;
+    }
+    if ($result === null) {
+        $this->info('Mailbox disabled or already syncing.');
+
+        return 0;
+    }
+    $this->info("Received {$result['received']}, failed replies {$result['failed']}.");
+
+    return $result['failed'] ? 1 : 0;
+})->purpose('Collect POP3 messages and send enabled receipts');
+
+Schedule::command('clyra:mail-sync')->everyFiveMinutes()->withoutOverlapping(15);
 
 Artisan::command('clyra:account {email} {--name=} {--role=} {--scope=}', function (): int {
     $email = $this->argument('email');
@@ -22,7 +44,7 @@ Artisan::command('clyra:account {email} {--name=} {--role=} {--scope=}', functio
     $account = User::query()->firstOrNew(['email' => $email]);
     $scope = $this->option('scope');
     if ($role && $role !== 'ALL') {
-        $kind = $role === 'SCHOOL_ADMIN' ? 'school' : 'score';
+        $kind = Delegation::kind($role);
         if (! DB::table('participations')->where('id', $scope)->where('kind', $kind)->exists()) {
             $this->error('Provide a matching competition participation ID with --scope.');
 

@@ -21,9 +21,9 @@ class SetupController extends Controller
 
     private function checks(): array
     {
-        return ['PHP 8.3+' => PHP_VERSION_ID >= 80300, '应用密钥' => filled(config('app.key')),
-            '数据库连接与迁移' => DB::table('installation')->exists(),
-            '存储目录' => is_writable(storage_path()) && is_writable(storage_path('framework'))];
+        return ['PHP 8.3+' => PHP_VERSION_ID >= 80300, __('应用密钥') => filled(config('app.key')),
+            __('数据库连接与迁移') => DB::table('installation')->exists(),
+            __('存储目录') => is_writable(storage_path()) && is_writable(storage_path('framework'))];
     }
 
     public function show(Request $request)
@@ -50,7 +50,7 @@ class SetupController extends Controller
         if ($step === 1) {
             $token = $request->validate(['token' => 'required|string|max:256'])['token'];
             if (! $state->setup_token_hash || ! hash_equals($state->setup_token_hash, hash('sha256', $token))) {
-                throw ValidationException::withMessages(['token' => '初始化凭据无效，请在服务器运行 php artisan clyra:setup-token。']);
+                throw ValidationException::withMessages(['token' => __('初始化凭据无效，请在服务器运行 php artisan clyra:setup-token。')]);
             }
             abort_if(in_array(false, $this->checks(), true), 422);
             $request->session()->put('setup.proof', $state->setup_token_hash);

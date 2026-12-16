@@ -41,7 +41,7 @@ class UserManagementController extends Controller
 
     public function show(User $user)
     {
-        $scopes = Delegation::scopes()->get()->keyBy('id');
+        $scopes = Delegation::scopes(true)->get()->keyBy('id');
         $grants = DB::table('role_grants')->where('user_id', $user->id)->latest('id')->get();
 
         return view('clyra.users.show', compact('user', 'scopes', 'grants'));
@@ -54,13 +54,13 @@ class UserManagementController extends Controller
             'email' => ['required_without:name', 'filled', 'email', 'max:254', Rule::unique('users')->ignore($user)],
         ]));
 
-        return back()->with('message', '账户资料已保存。');
+        return back()->with('message', __('账户资料已保存。'));
     }
 
     public function status(Request $request, User $user)
     {
         $disabled = (bool) $request->validate(['disabled' => 'required|boolean'])['disabled'];
-        abort_if($disabled && $request->user()->is($user), 409, '无法停用当前登录账户。');
+        abort_if($disabled && $request->user()->is($user), 409, __('无法停用当前登录账户。'));
         DB::transaction(function () use ($request, $user, $disabled) {
             DB::table('installation')->lockForUpdate()->find(1);
             abort_unless(Delegation::has($request->user(), 'ALL'), 403);
@@ -71,7 +71,7 @@ class UserManagementController extends Controller
             $user->forceFill($attributes)->save();
         }, 3);
 
-        return back()->with('message', $disabled ? '账户已停用。' : '账户已启用。');
+        return back()->with('message', $disabled ? __('账户已停用。') : __('账户已启用。'));
     }
 
     public function reset(Request $request, User $user)

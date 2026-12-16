@@ -13,6 +13,7 @@ class ActiveAccount
         if ($request->user()->disabled_at) {
             Auth::logout();
             $request->session()->invalidate();
+            $request->session()->put('locale', app()->getLocale());
             $request->session()->regenerateToken();
 
             return redirect()->route('login');

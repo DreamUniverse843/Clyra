@@ -10,7 +10,7 @@ fileInput.addEventListener('change', () => {
     fileInput.setCustomValidity('');
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
-        fileInput.setCustomValidity('头像不能超过 2 MB。');
+        fileInput.setCustomValidity(fileInput.dataset.limit);
         fileInput.reportValidity();
         return;
     }
@@ -22,6 +22,6 @@ preview.addEventListener('load', () => {
     currentAvatar.hidden = true;
 });
 preview.addEventListener('error', () => {
-    fileInput.setCustomValidity('无法读取图片，请换一张图片。');
+    fileInput.setCustomValidity(fileInput.dataset.invalid);
     fileInput.reportValidity();
 });

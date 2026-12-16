@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\SubmissionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('review.account:admin')->group(function (): void {
@@ -9,6 +10,7 @@ Route::middleware('review.account:admin')->group(function (): void {
     Route::patch('competitions/{competition}/task-count', [ReviewController::class, 'setTaskCount'])->whereNumber('competition');
     Route::post('competitions/{competition}/entries', [ReviewController::class, 'createEntry'])->whereNumber('competition');
     Route::post('competitions/{competition}/tasks', [ReviewController::class, 'generateTasks'])->whereNumber('competition');
+    Route::match(['post', 'delete'], 'entries/{entry}/publication', [SubmissionController::class, 'publish'])->whereUuid('entry');
     Route::patch('entries/{entry}/code', [ReviewController::class, 'changeCode'])->whereUuid('entry');
     Route::post('entries/{entry}/materials', [ReviewController::class, 'uploadMaterial'])->whereUuid('entry');
     Route::get('entries/{entry}/review-status', [ReviewController::class, 'status'])->whereUuid('entry');

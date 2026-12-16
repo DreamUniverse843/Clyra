@@ -2,10 +2,10 @@ const role = document.querySelector('#role');
 const scope = document.querySelector('#participation');
 function syncScope() {
     const scoped = role.value !== '' && role.value !== 'ALL';
-    const kind = role.value === 'SCHOOL_ADMIN' ? 'school' : 'score';
+    const kind = role.selectedOptions[0]?.dataset.kind;
     scope.disabled = !scoped;
-    scope.required = scoped;
-    scope.options[0].text = scoped ? '选择赛事与单位' : '全系统';
+    scope.required = scoped && role.value !== 'CONTESTANT';
+    scope.options[0].text = role.value === 'CONTESTANT' ? scope.dataset.independent : (scoped ? scope.dataset.scoped : scope.dataset.global);
     for (const option of scope.querySelectorAll('[data-kind]')) {
         option.disabled = option.hidden = option.dataset.kind !== kind;
     }

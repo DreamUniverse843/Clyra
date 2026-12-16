@@ -34,7 +34,7 @@ class AccountPasswords
             DB::table('installation')->lockForUpdate()->find(1);
             $user = User::where('email', $data['email'])->first();
             if ($user && ($data['new_user'] ?? false)) {
-                throw ValidationException::withMessages(['email' => '此邮箱已存在，请在用户列表中管理该账户。']);
+                throw ValidationException::withMessages(['email' => __('此邮箱已存在，请在用户列表中管理该账户。')]);
             }
             $password = null;
             if (! $user) {

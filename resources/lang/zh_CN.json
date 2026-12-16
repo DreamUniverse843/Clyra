@@ -1,0 +1,16 @@
+{
+    "Choose a reviewer.": "请选择有权评审本任务的评审员。",
+    "Existing tasks exceed the requested count.": "任务数不能小于已有任务数。",
+    "Forbidden": "无权访问",
+    "Not Found": "页面不存在",
+    "Page Expired": "页面已过期，请刷新。",
+    "Server Error": "服务器错误",
+    "Service Unavailable": "服务暂时不可用",
+    "The current assignment changed. Reload the task before reassigning.": "当前分派已变化，请刷新后再改派。",
+    "The selected material is unavailable.": "所选评审文件不可用。",
+    "This assignment already has a submitted score.": "此任务已提交评分。",
+    "This code is already reserved in the competition.": "此编号在本届比赛中已被使用。",
+    "This reviewer already has another task for this entry.": "该评审员已有此作品的其他任务。",
+    "Too Many Requests": "请求过于频繁，请稍后再试。",
+    "Unauthorized": "请先登录。"
+}

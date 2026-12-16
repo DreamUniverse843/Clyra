@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\Delegation;
+use App\Services\Registration;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -30,7 +31,7 @@ class ReviewWebController extends Controller
     {
         $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
         if (! Auth::attempt($credentials + ['disabled_at' => null])) {
-            throw ValidationException::withMessages(['email' => '邮箱或密码有误。']);
+            throw ValidationException::withMessages(['email' => __('邮箱或密码有误。')]);
         }
 
         $request->session()->regenerate();
@@ -42,6 +43,7 @@ class ReviewWebController extends Controller
     {
         Auth::logout();
         $request->session()->invalidate();
+        $request->session()->put('locale', app()->getLocale());
         $request->session()->regenerateToken();
 
         return redirect()->route('login');
@@ -77,7 +79,7 @@ class ReviewWebController extends Controller
     {
         $this->reviews->updateCompetition($request, $competition);
 
-        return redirect()->route('manage.competition', $competition)->with('message', '竞赛信息已保存。');
+        return redirect()->route('manage.competition', $competition)->with('message', __('竞赛信息已保存。'));
     }
 
     public function competition(int $competition): View
@@ -98,7 +100,7 @@ class ReviewWebController extends Controller
 
         $units = Delegation::scopes()->where('p.competition_id', $competition)->get();
 
-        return view('clyra.competition', ['competition' => $record, 'entries' => $entries, 'rubric' => $rubric, 'units' => $units]);
+        return view('clyra.competition', ['competition' => $record, 'registration' => Registration::details($record), 'entries' => $entries, 'rubric' => $rubric, 'units' => $units]);
     }
 
     public function entry(string $entry): View
@@ -121,21 +123,21 @@ class ReviewWebController extends Controller
     {
         $id = $this->reviews->createCompetition($request)->getData(true)['id'];
 
-        return redirect()->route('manage.competition', $id)->with('message', '比赛已创建。');
+        return redirect()->route('manage.competition', $id)->with('message', __('比赛已创建。'));
     }
 
     public function createEntry(Request $request, int $competition): RedirectResponse
     {
         $id = $this->reviews->createEntry($request, $competition)->getData(true)['id'];
 
-        return redirect()->route('manage.entry', $id)->with('message', '作品已登记。');
+        return redirect()->route('manage.entry', $id)->with('message', __('作品已登记。'));
     }
 
     public function setTaskCount(Request $request, int $competition): RedirectResponse
     {
         return $this->apply(
             fn () => $this->reviews->setTaskCount($request, $competition),
-            '应评分任务数已更新。'
+            __('应评分任务数已更新。')
         );
     }
 
@@ -148,19 +150,19 @@ class ReviewWebController extends Controller
 
     public function changeCode(Request $request, string $entry): RedirectResponse
     {
-        return $this->apply(fn () => $this->reviews->changeCode($request, $entry), '作品编号已更新。');
+        return $this->apply(fn () => $this->reviews->changeCode($request, $entry), __('作品编号已更新。'));
     }
 
     public function uploadMaterial(Request $request, string $entry): RedirectResponse
     {
-        return $this->apply(fn () => $this->reviews->uploadMaterial($request, $entry), '评审文件版本已上传。');
+        return $this->apply(fn () => $this->reviews->uploadMaterial($request, $entry), __('评审文件版本已上传。'));
     }
 
     public function assign(Request $request, string $entry, int $task): RedirectResponse
     {
         abort_unless(DB::table('review_tasks')->where('entry_id', $entry)->where('id', $task)->exists(), 404);
 
-        return $this->apply(fn () => $this->reviews->assign($request, $task), '评审任务已发放。');
+        return $this->apply(fn () => $this->reviews->assign($request, $task), __('评审任务已发放。'));
     }
 
     public function assignments(Request $request): View
@@ -184,7 +186,7 @@ class ReviewWebController extends Controller
 
     public function score(Request $request, int $assignment): RedirectResponse
     {
-        return $this->apply(fn () => $this->reviews->score($request, $assignment), '评分已提交。');
+        return $this->apply(fn () => $this->reviews->score($request, $assignment), $request->boolean('draft') ? __('草稿已保存。') : __('评分已提交。'));
     }
 
     private function apply(callable $action, string $message): RedirectResponse

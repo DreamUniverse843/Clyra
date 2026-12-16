@@ -4,6 +4,6 @@ generate.addEventListener('click', () => {
     generate.form.elements.password.value = password;
     generate.form.elements.password_confirmation.value = password;
     const output = document.getElementById('generated-value');
-    output.textContent = '请保存初始密码：' + password;
+    output.textContent = generate.dataset.label + password;
     output.hidden = false;
 });

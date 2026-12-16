@@ -1,6 +1,6 @@
 @props(['title'])
 <!doctype html>
-<html lang="zh-CN">
+<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -11,6 +11,9 @@
 <body class="bg-secondary">
     <main class="hero d-flex">
         <div class="hero-body container grid-xs">
+            <div class="text-right">
+                @include('clyra.shared.language', ['selectClass' => 'form-select select-sm'])
+            </div>
             <h1 class="text-center text-primary">{{ config('app.name') }}</h1>
             <div class="divider"></div>
             <h3>{{ $title }}</h3>

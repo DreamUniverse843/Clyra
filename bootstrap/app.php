@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\InstallationState;
 use App\Http\Middleware\ReviewAccount;
+use App\Http\Middleware\SetLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -15,11 +16,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->web(prepend: [InstallationState::class]);
-        $middleware->api(prepend: [InstallationState::class]);
+        $middleware->trimStrings(except: ['smtp_password', 'pop3_password']);
+        $middleware->web(prepend: [InstallationState::class], append: [SetLocale::class]);
+        $middleware->api(prepend: [SetLocale::class, InstallationState::class]);
         $middleware->alias(['review.account' => ReviewAccount::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['smtp_password', 'pop3_password']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request, Throwable $exception) => $request->is('api/*') || $request->expectsJson()
         );

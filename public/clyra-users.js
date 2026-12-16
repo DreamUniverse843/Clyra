@@ -12,7 +12,7 @@ syncView();
 
 $('.modal[id^="edit-"]').on('show.bs.modal', function (event) {
     const field = event.relatedTarget.dataset.editField;
-    this.querySelector('.modal-title').textContent = field === 'name' ? '修改姓名' : '修改邮箱';
+    this.querySelector('.modal-title').textContent = event.relatedTarget.getAttribute('title') || event.relatedTarget.textContent.trim();
     for (const input of this.querySelectorAll('.form-control')) {
         input.disabled = input.name !== field;
         input.closest('.form-group').hidden = input.disabled;

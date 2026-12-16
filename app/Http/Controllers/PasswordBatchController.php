@@ -36,14 +36,14 @@ class PasswordBatchController extends Controller
                 if ($data['operation'] === 'reset') {
                     $user = User::where('email', $row['email'])->first();
                     if (! $user) {
-                        throw ValidationException::withMessages(['file' => "第 {$line} 条记录的账户不存在，整批未执行。"]);
+                        throw ValidationException::withMessages(['file' => __('第 :line 条记录的账户不存在，整批未执行。', ['line' => $line])]);
                     }
                     $password = AccountPasswords::reset($request->user(), $user, $data['length']);
-                    $status = '已重置';
+                    $status = __('已重置');
                     DB::table('activity_log')->insert(['actor_id' => $request->user()->id, 'action' => '重置网页密码 · 账户 #'.$user->id, 'created_at' => now()]);
                 } else {
                     [$user,$password] = AccountPasswords::provision($request->user(), $row + $data);
-                    $status = $password === null ? '已有账户，密码保留' : '已创建';
+                    $status = $password === null ? __('已有账户，密码保留') : __('已创建');
                 }
                 $output[] = [$user->email, $user->name, $password ?? '', $status, (string) $user->id];
             }
@@ -63,7 +63,7 @@ class PasswordBatchController extends Controller
             }
             $header = fgetcsv($file, escape: '');
             if (! in_array($header, [['email', 'name'], ['email']], true)) {
-                throw ValidationException::withMessages(['file' => '请使用 UTF-8 CSV，表头为 email,name 或 email。']);
+                throw ValidationException::withMessages(['file' => __('请使用 UTF-8 CSV，表头为 email,name 或 email。')]);
             }
             $rows = [];
             $seen = [];
@@ -77,13 +77,13 @@ class PasswordBatchController extends Controller
                 $key = strtolower($row['email']);
                 if (count($values) !== count($header) || ! mb_check_encoding($values, 'UTF-8') || isset($seen[$key]) ||
                     Validator::make($row, ['email' => 'required|email|max:254', 'name' => 'nullable|string|max:100'])->fails()) {
-                    throw ValidationException::withMessages(['file' => "第 {$line} 条记录格式有误或邮箱重复。"]);
+                    throw ValidationException::withMessages(['file' => __('第 :line 条记录格式有误或邮箱重复。', ['line' => $line])]);
                 }
                 $seen[$key] = true;
                 $rows[$line] = $row;
             }
             if (! $rows) {
-                throw ValidationException::withMessages(['file' => 'CSV 中没有账户记录。']);
+                throw ValidationException::withMessages(['file' => __('CSV 中没有账户记录。')]);
             }
 
             return $rows;

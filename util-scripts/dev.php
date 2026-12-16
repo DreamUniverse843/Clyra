@@ -118,12 +118,13 @@ if ($wizard) {
         }
     }
 } else {
-    $result = runArtisan(['db:seed', '--class=TestLoginSeeder', '--env='.TEST_ENV], $environment);
+    $result = runArtisan(['db:seed', '--class=TestLoginSeeder', '--env='.TEST_ENV, '--no-interaction'], $environment);
     if ($result !== 0) {
         exit($result);
     }
-
 }
+
+$environment['PHP_INI_SCAN_DIR'] = (getenv('PHP_INI_SCAN_DIR') ?: '').PATH_SEPARATOR.__DIR__;
 
 echo "Clyra test server: $url (Ctrl+C to stop)\n";
 exit(runArtisan([
